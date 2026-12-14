@@ -4,15 +4,15 @@ A Flask service that accepts a PDF resume, evaluates it against explicit job cri
 
 The project includes reproducible, privacy-preserving EDA on the public 2022 Resume Dataset. Read the [full EDA report](reports/2022-resume-dataset-report.md) for real charts, findings, data limitations, and the system architecture.
 
-A refreshable Power BI Desktop report, its aggregate source data, and refresh instructions are in the [dashboard](dashboard/README.md) folder.
+A refreshable Power BI Desktop report, its aggregate source data, and refresh instructions are in the [dashboard](dashboard/README.md) folder. You can also [view or download the `.pbix` report](https://github.com/cosmosandyou/resume-screening-zapier-automation/blob/main/dashboard/Resume_Screening_Analytics.pbix?raw=1) directly from GitHub.
 
 ## Live project site
 
 The portfolio site is deployed from this repository with GitHub Pages: <https://cosmosandyou.github.io/resume-screening-zapier-automation/>. It presents the workflow, held-out evaluation metrics, and real EDA figures without exposing raw resumes.
 
-## Hosting the API
+## Hosting the API on Vercel
 
-`render.yaml` provides a Render Blueprint for the Flask API. Create a new Render Blueprint from this repository, set `ZAPIER_WEBHOOK_URL` as a secret environment variable, and Render will expose the `/health` and `/screen` endpoints. The repository does not claim a public API URL until an authenticated Render deployment is created.
+Vercel detects the root Flask `app` automatically. `vercel.json` keeps non-runtime project artifacts out of the serverless function bundle. Import this repository into Vercel, set `ZAPIER_WEBHOOK_URL` as an encrypted environment variable, and deploy. Vercel will expose the `/health` and `/screen` endpoints. The repository does not claim a public API URL until an authenticated Vercel deployment is created.
 
 
 ## Architecture
