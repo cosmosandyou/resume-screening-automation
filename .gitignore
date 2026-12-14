@@ -7,3 +7,5 @@ data/raw/
 reports/metrics.json
 tmp/
 output/pdf/
+
+.vercel
