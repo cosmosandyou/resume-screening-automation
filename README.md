@@ -6,6 +6,14 @@ The project includes reproducible, privacy-preserving EDA on the public 2022 Res
 
 A refreshable Power BI Desktop report, its aggregate source data, and refresh instructions are in the [dashboard](dashboard/README.md) folder.
 
+## Live project site
+
+The portfolio site is deployed from this repository with GitHub Pages: <https://cosmosandyou.github.io/resume-screening-zapier-automation/>. It presents the workflow, held-out evaluation metrics, and real EDA figures without exposing raw resumes.
+
+## Hosting the API
+
+`render.yaml` provides a Render Blueprint for the Flask API. Create a new Render Blueprint from this repository, set `ZAPIER_WEBHOOK_URL` as a secret environment variable, and Render will expose the `/health` and `/screen` endpoints. The repository does not claim a public API URL until an authenticated Render deployment is created.
+
 
 ## Architecture
 
