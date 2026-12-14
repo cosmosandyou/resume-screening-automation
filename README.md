@@ -12,7 +12,7 @@ The portfolio site is deployed from this repository with GitHub Pages: <https://
 
 ## Hosting the API on Vercel
 
-Vercel detects the root Flask `app` automatically. `vercel.json` keeps non-runtime project artifacts out of the serverless function bundle. Import this repository into Vercel, set `ZAPIER_WEBHOOK_URL` as an encrypted environment variable, and deploy. Vercel will expose the `/health` and `/screen` endpoints. The repository does not claim a public API URL until an authenticated Vercel deployment is created.
+Vercel detects the root Flask `app` automatically. Import this repository into Vercel, set `ZAPIER_WEBHOOK_URL` as an encrypted environment variable, and deploy. Vercel will expose the `/health` and `/screen` endpoints. The repository does not claim a public API URL until an authenticated Vercel deployment is created.
 
 
 ## Architecture
