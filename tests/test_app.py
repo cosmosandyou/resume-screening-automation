@@ -21,6 +21,7 @@ def test_rejects_image_only_pdf():
 
 
 def test_screen_returns_result_without_webhook(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "rules")
     monkeypatch.setattr("app.extract_pdf_text", lambda _: "Python Flask developer with five years of experience.")
     response = app.test_client().post("/screen", data={"requirements": '{"required_skills": ["Python"]}', "resume": (io.BytesIO(b"test"), "resume.pdf")})
     assert response.status_code == 200

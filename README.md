@@ -1,6 +1,6 @@
 # AI Resume Screening Automation
 
-A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result. It offers a rules-based scorer and an optional OpenAI LLM scorer; Google Sheets and email automate result delivery without Zapier.
+A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result. It offers a rules-based scorer, a free local Ollama LLM option, and an optional paid OpenAI provider. Google Sheets and email can automate result delivery without Zapier.
 
 The deployed Google Apps Script integration in `integrations/google-apps-script.js` appends results to a private Google Sheet and sends an email notification. It uses script properties for the sheet, recipient and shared secret, and Vercel environment variables for the endpoint and matching secret. Google quotas apply. Callers can supply an `Idempotency-Key` header and reuse it on retry; the script tracks each row and whether its email was sent. If the script stops after sending an email but before recording that status, a retry can still send a duplicate. The script and API return a delivery error if either operation fails.
 
@@ -27,8 +27,10 @@ flowchart LR
     C -- Yes --> E[Extract text]
     E --> P{Configured provider}
     P -- rules --> R[Deterministic skill matching]
+    P -- ollama, local only --> O[Local LLM and output validation]
     P -- openai --> L[LLM screening and output validation]
     R --> F[Structured result]
+    O --> F
     L --> F
     F --> G[JSON response to caller]
     F --> H[Google Apps Script]
@@ -43,17 +45,19 @@ Google delivery is optional and requires configuration. Missing email is flagged
 
 The default `rules` provider is a transparent baseline: it matches stated required/preferred skills, checks for an experience signal, and assigns a deterministic 0–100 score.
 
-Set `AI_PROVIDER=openai` and `OPENAI_API_KEY` to use the optional LLM provider. It sends the job criteria and up to 18,000 characters of extracted resume text to OpenAI, requests JSON-only scoring and skill matches, and validates the score and skill lists before returning them. Email extraction and the recommendation threshold are applied locally. Invalid model output or an unavailable provider produces an error rather than a fabricated result. Prompt instructions and validation do not guarantee accuracy, privacy, fairness, or resistance to malicious resume text; a human must review the output. The API key and processing may incur charges.
+Set `AI_PROVIDER=ollama` to use the free local model (default `qwen3:1.7b`) through Ollama on `127.0.0.1:11434`. Resume text and job criteria are processed on the same machine by the local model. Alternatively, `AI_PROVIDER=openai` and `OPENAI_API_KEY` enable the paid OpenAI provider; that option sends the criteria and up to 18,000 characters of extracted resume text to OpenAI. Both LLM modes validate the JSON score and skill lists and reject matched skills that do not appear in the resume text. Email extraction and the recommendation threshold are applied locally. The substring guard does not understand negation or context and does not verify the rationale or score; models can hallucinate, and human review is essential.
 
-**Deployment status:** the current Vercel deployment uses the default rules provider. The LLM path is implemented and covered by mocked tests but has not been tested against a live OpenAI API or evaluated on a labelled hiring dataset. The 2022 and 2026 benchmark metrics below do not measure LLM performance.
+**Deployment status:** the hosted Vercel deployment uses the rules provider. A local Ollama service on your computer cannot be reached by Vercel; to use the local LLM, run Flask on the same computer as Ollama. The local model has been exercised with a synthetic PDF, but has not been evaluated on a labelled hiring dataset. The OpenAI path has mocked tests; a live test returned a quota error. The 2022 and 2026 benchmark metrics below do not measure LLM performance.
 
 ## Setup
 
-1. `Copy-Item .env.example .env` (add `OPENAI_API_KEY` only for the optional LLM provider).
+1. `Copy-Item .env.example .env` (do not overwrite an existing `.env`).
 2. `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt`
 3. `flask --app app run --debug`
 
-For LLM mode, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in `.env`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. On Vercel, add those values as encrypted environment variables and redeploy. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
+For free local LLM mode, install and start [Ollama](https://ollama.com/download), run `ollama pull qwen3:1.7b`, and set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:1.7b` in `.env`. Keep Ollama running while Flask runs. The first request may take longer while the model loads. To use the optional paid OpenAI provider instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
+
+Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` in the environment where Flask runs. The hosted deployment has its own settings; a fresh local `.env` does not automatically inherit those secrets, so its response reports `workflow.status=not_configured` until they are configured securely.
 
 Try it in PowerShell:
 
@@ -71,11 +75,11 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 | Broken/non-PDF upload | Returns a clear 400/422 error. |
 | Malformed requirements | Returns HTTP 400 with `invalid_requirements`. |
 | Google workflow fails | Returns HTTP 502 and includes the screening result for recovery. |
-| LLM key missing or model output invalid | Returns a clear screening error; the system does not silently fall back to rules. |
+| LLM key missing, local model unavailable, or model output invalid | Returns a screening error; the system does not silently fall back to rules. |
 
 ## Testing and evaluation
 
-Run `python -m pytest -q`. Tests cover the rules baseline, request validation, and mocked LLM response validation. Mocked tests do not establish live model reliability or screening accuracy.
+Run `python -m pytest -q`. Tests cover the rules baseline, request validation, and mocked LLM response validation. A synthetic PDF was also processed through local Ollama. These checks do not establish live model reliability or screening accuracy.
 
 The repository also includes a reproducible held-out role-category benchmark using 2,483 non-empty resumes and 24 public category labels. A TF-IDF plus LinearSVC baseline, evaluated with an 80/20 stratified split (`random_seed=42`), achieved:
 

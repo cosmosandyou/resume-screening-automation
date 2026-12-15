@@ -41,7 +41,7 @@ def test_openai_rejects_malformed_response(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"score": 999}'))]))))
     monkeypatch.setattr(openai, "OpenAI", lambda: fake)
-    with pytest.raises(ScreeningError, match="AI screening service failed"):
+    with pytest.raises(ScreeningError, match="screening service failed"):
         screen_resume("Python developer", {"required_skills": ["Python"]})
 
 
@@ -58,3 +58,24 @@ def test_unknown_provider_is_rejected(monkeypatch):
     with pytest.raises(ScreeningError) as error:
         screen_resume("Python developer", {})
     assert error.value.code == "invalid_provider"
+
+
+def test_llm_rejects_skill_absent_from_resume(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    data = {"score": 80, "matched_required_skills": ["Python"], "missing_required_skills": [], "matched_preferred_skills": ["SQL"], "rationale": "Both skills are present."}
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(data)))]))))
+    monkeypatch.setattr(openai, "OpenAI", lambda: fake)
+    with pytest.raises(ScreeningError):
+        screen_resume("Python developer", {"required_skills": ["Python"], "preferred_skills": ["SQL"]})
+
+
+def test_ollama_response_path(monkeypatch):
+    import io
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    output = {"score": 70, "matched_required_skills": ["Python"], "missing_required_skills": [], "matched_preferred_skills": [], "rationale": "Python is listed."}
+    payload = json.dumps({"message": {"content": json.dumps(output)}}).encode()
+    monkeypatch.setattr("screening.urlopen", lambda *args, **kwargs: io.BytesIO(payload))
+    result = screen_resume("Python developer", {"required_skills": ["Python"]})
+    assert result["provider"] == "ollama"
+    assert result["matched_required_skills"] == ["Python"]
