@@ -19,19 +19,21 @@ The API is deployed on Vercel at [resume-screening-automation-cosmosandyous-proj
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    A[PDF resume and job criteria] --> B[Flask API]
+    B --> C{Readable PDF?}
+    C -- No --> D[Clear error response]
+    C -- Yes --> E[Extract text and screen]
+    E --> F[Structured result]
+    F --> G[JSON response to caller]
+    F --> H[Google Apps Script]
+    H --> I[Google Sheet]
+    H --> J[Email notification]
+    G --> K[Human review]
 ```
-Recruiter uploads PDF -> Flask /screen -> PDF validation and text extraction -> screening layer
-                                                                                 |
-                                  +----------------------------------------------+
-                                  |                                              |
-                                  v                                              v
-                         JSON response to caller                   Google Apps Script (if configured)
-                                  |                                     |                  |
-                                  v                                     v                  v
-                             Human review                          Google Sheet     Email notification
 
-Malformed / image-only PDFs and missing email are explicit outcomes.
-```
+Google delivery is optional and requires configuration. Missing email is flagged; delivery failures return an error with the screening result.
 
 ## What the “AI” does
 
@@ -79,6 +81,8 @@ The repository also includes a reproducible held-out role-category benchmark usi
 The complete methodology, confusion matrix, and per-category F1 scores are in the [2022 Dataset EDA Report](reports/2022-resume-dataset-report.md). These metrics measure **job-category classification**, not employment outcomes or job-fit recommendations.
 
 The actual rules scorer was also checked on a deliberately small, hand-written synthetic skill-evidence challenge: **8/12 accuracy, 60% precision, 100% recall, and 75% F1**. It produced four false positives, including substring and negation errors. This diagnostic is not a real-world performance estimate or job-fit accuracy. See the [screening validation report](reports/screening-validation.md) for all limitations, reproducibility steps, and a protocol for independent human-labelled evaluation. No real job-fit benchmark has been run.
+
+On a separate **2026 synthetic** resume–job dataset, the rules scorer agreed with listed versus randomly sampled unlisted matches on 83.96% of 5,000 constructed pairs (precision 91.46%, recall 74.92%, F1 82.37%). Unlisted matches are proxy negatives and the labels are skill-overlap-generated, so these results do not establish real-world hiring accuracy or directly compare to the 2022 category-classification benchmark. See the [validation report](reports/screening-validation.md#2026-synthetic-dataset-comparison) for the full sampling method and limitations.
 
 ## Example screening result
 
