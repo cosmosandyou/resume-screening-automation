@@ -21,7 +21,7 @@
         <section>
           <p class="eyebrow">Flask resume screening</p>
           <h1>Transparent resume screening, with the evidence left visible.</h1>
-          <p class="lede">A PDF resume is validated, text is extracted, stated skills are assessed, and a structured JSON result is returned for human review.</p>
+          <p class="lede">A PDF resume is validated, text is extracted, stated skills are assessed, and a structured result is saved to Google Sheets with an email notification for review.</p>
           <div class="actions">
             <a class="button primary" href="https://github.com/cosmosandyou/resume-screening-automation">View source code</a>
             <a class="button secondary" href="https://github.com/cosmosandyou/resume-screening-automation/tree/main/dashboard">Open Power BI assets</a>
@@ -77,7 +77,7 @@
         <ol class="flow">
           <li><span>01</span><strong>Upload PDF</strong><p>The Flask API validates the file and handles missing, unreadable, or image-only documents explicitly.</p></li>
           <li><span>02</span><strong>Screen evidence</strong><p>The rules baseline reports matched and missing skills. An optional JSON-constrained LLM provider can be configured.</p></li>
-          <li><span>03</span><strong>Return the result</strong><p>The API returns structured JSON to the caller for review, without a paid automation service.</p></li>
+          <li><span>03</span><strong>Log and notify</strong><p>The API returns JSON, records the result in Google Sheets, and sends an email notification through Google Apps Script.</p></li>
         </ol>
       </section>
 

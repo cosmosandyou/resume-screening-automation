@@ -2,7 +2,7 @@
 
 A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result directly to the caller. The rules-based workflow runs without Zapier or a paid automation service.
 
-An optional Google Apps Script integration in `integrations/google-apps-script.js` can append results to a Google Sheet and send an email. It requires a Google account, an authorized deployed script and configuration of `SPREADSHEET_ID`, `NOTIFY_EMAIL`, and `WORKFLOW_SECRET` in script properties; set the matching `WORKFLOW_URL` and `WORKFLOW_SECRET` as Vercel environment variables. Delivery is not active until these steps are completed. Google quotas apply. If email fails after the row is written, a retry can create a duplicate row.
+The deployed Google Apps Script integration in `integrations/google-apps-script.js` appends results to a private Google Sheet and sends an email notification. It uses script properties for the sheet, recipient and shared secret, and Vercel environment variables for the endpoint and matching secret. Google quotas apply. Callers may supply an `Idempotency-Key` header and reuse it on retry to avoid duplicate rows; retries can still send duplicate emails. The script and API return a delivery error if either operation fails.
 
 The project includes reproducible, privacy-preserving EDA on the public 2022 Resume Dataset. Read the [full EDA report](reports/2022-resume-dataset-report.md) for real charts, findings, data limitations, and the system architecture.
 
