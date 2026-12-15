@@ -2,7 +2,7 @@
 
 A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result. It offers a rules-based scorer, a free local Ollama LLM option, and an optional paid OpenAI provider. Google Sheets and email can automate result delivery without Zapier.
 
-The deployed Google Apps Script integration in `integrations/google-apps-script.js` appends results to a private Google Sheet and sends an email notification. It uses script properties for the sheet, recipient and shared secret, and Vercel environment variables for the endpoint and matching secret. Google quotas apply. Callers can supply an `Idempotency-Key` header and reuse it on retry; the script tracks each row and whether its email was sent. If the script stops after sending an email but before recording that status, a retry can still send a duplicate. The script and API return a delivery error if either operation fails.
+The optional Google Apps Script integration in `integrations/google-apps-script.js` appends results to a Google Sheet and sends an email notification. Both local Flask and the hosted API can use the integration when configured. Google quotas apply. Callers can supply an `Idempotency-Key` header and reuse it on retry; the script tracks each row and whether its email was sent. If the script stops after sending an email but before recording that status, a retry can still send a duplicate. The script and API return a delivery error if either operation fails.
 
 The project includes reproducible, privacy-preserving EDA on the public 2022 Resume Dataset. Read the [full EDA report](reports/2022-resume-dataset-report.md) for real charts, findings, data limitations, and the system architecture.
 
@@ -58,6 +58,16 @@ Set `AI_PROVIDER=ollama` to use the free local model (default `qwen3:1.7b`) thro
 For free local LLM mode, install and start [Ollama](https://ollama.com/download), run `ollama pull qwen3:1.7b`, and set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:1.7b` in `.env`. Keep Ollama running while Flask runs. The first request may take longer while the model loads. To use the optional paid OpenAI provider instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
 
 Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` in the environment where Flask runs. Set both in the ignored local `.env` to connect local screening to your Google Apps Script workflow. The hosted deployment has separate settings; a fresh local `.env` does not automatically inherit them. If either value is absent, the response reports `workflow.status=not_configured`. Configured delivery sends screening results to the external Google workflow even when the LLM runs locally; keep the secret private and never commit `.env`.
+
+### Configure Google Sheets and email
+
+1. Create a Google Sheet with a first tab containing these columns in order: `Event ID`, `Timestamp`, `Candidate`, `Score`, `Recommendation`, `Matched skills`, `Flags`, `Email status`. The script uses the first tab.
+2. Create an Apps Script project, copy in [`integrations/google-apps-script.js`](integrations/google-apps-script.js), and set its script properties: `SPREADSHEET_ID`, `NOTIFY_EMAIL`, and a strong, private `WORKFLOW_SECRET`.
+3. Deploy the script as a web app that executes as the script owner, with access appropriate for the API caller. Authorize the requested Sheets and email permissions. Protect the endpoint with the shared secret and do not put credentials in the repository.
+4. Put the web app URL in `WORKFLOW_URL` and the matching secret in `WORKFLOW_SECRET` in the local `.env`. For a hosted deployment, configure those same values separately in the host's environment settings. Restart the local app after changing `.env`.
+5. Submit a synthetic PDF to `/screen`. A successful configured response includes `workflow: {"ok": true}`; check the sheet row and notification as well. A delivery failure returns HTTP 502 and includes the screening result. Reuse an `Idempotency-Key` on retry to reduce duplicate rows and notifications.
+
+The email only says that a screening result is available in the spreadsheet; it does not include the resume or score. The sheet stores the fields listed above, rather than the full resume.
 
 Try it in PowerShell:
 

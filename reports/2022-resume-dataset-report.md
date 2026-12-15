@@ -88,7 +88,6 @@ flowchart LR
     L --> M[Google Sheet]
     L --> N[Email notification]
     J[2022 public dataset] -. local aggregate EDA only .-> K[EDA report and charts]
-    K -. informs .-> F
 ```
 
 ## Claim boundary
