@@ -57,7 +57,7 @@ Set `AI_PROVIDER=ollama` to use the free local model (default `qwen3:1.7b`) thro
 
 For free local LLM mode, install and start [Ollama](https://ollama.com/download), run `ollama pull qwen3:1.7b`, and set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:1.7b` in `.env`. Keep Ollama running while Flask runs. The first request may take longer while the model loads. To use the optional paid OpenAI provider instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
 
-Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` in the environment where Flask runs. The hosted deployment has its own settings; a fresh local `.env` does not automatically inherit those secrets, so its response reports `workflow.status=not_configured` until they are configured securely.
+Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` in the environment where Flask runs. Set both in the ignored local `.env` to connect local screening to your Google Apps Script workflow. The hosted deployment has separate settings; a fresh local `.env` does not automatically inherit them. If either value is absent, the response reports `workflow.status=not_configured`. Configured delivery sends screening results to the external Google workflow even when the LLM runs locally; keep the secret private and never commit `.env`.
 
 Try it in PowerShell:
 
@@ -79,7 +79,7 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 
 ## Testing and evaluation
 
-Run `python -m pytest -q`. Tests cover the rules baseline, request validation, and mocked LLM response validation. A synthetic PDF was also processed through local Ollama. These checks do not establish live model reliability or screening accuracy.
+Run `python -m pytest -q`. Tests cover the rules baseline, request validation, and mocked LLM response validation; API tests isolate workflow credentials so the suite does not send real notifications. A synthetic PDF was also processed through local Ollama and delivered to Google Sheets and email through the configured workflow. These checks do not establish live model reliability or screening accuracy.
 
 The repository also includes a reproducible held-out role-category benchmark using 2,483 non-empty resumes and 24 public category labels. A TF-IDF plus LinearSVC baseline, evaluated with an 80/20 stratified split (`random_seed=42`), achieved:
 

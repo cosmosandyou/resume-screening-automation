@@ -1,7 +1,15 @@
 import io
 
+import pytest
 from app import app
 from pypdf import PdfWriter
+
+
+@pytest.fixture(autouse=True)
+def isolate_workflow_credentials(monkeypatch):
+    """Never deliver real notifications when the local test suite runs."""
+    monkeypatch.delenv("WORKFLOW_URL", raising=False)
+    monkeypatch.delenv("WORKFLOW_SECRET", raising=False)
 
 
 def test_rejects_missing_resume():
@@ -26,6 +34,7 @@ def test_screen_returns_result_without_webhook(monkeypatch):
     response = app.test_client().post("/screen", data={"requirements": '{"required_skills": ["Python"]}', "resume": (io.BytesIO(b"test"), "resume.pdf")})
     assert response.status_code == 200
     assert response.json["screening"]["event"] == "resume.screened"
+    assert response.json["workflow"]["status"] == "not_configured"
     assert "zapier" not in response.json
 
 
