@@ -2,17 +2,19 @@
 
 A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result directly to the caller. The rules-based workflow runs without Zapier or a paid automation service.
 
+An optional Google Apps Script integration in `integrations/google-apps-script.js` can append results to a Google Sheet and send an email. It requires a Google account, an authorized deployed script and configuration of `SPREADSHEET_ID`, `NOTIFY_EMAIL`, and `WORKFLOW_SECRET` in script properties; set the matching `WORKFLOW_URL` and `WORKFLOW_SECRET` as Vercel environment variables. Delivery is not active until these steps are completed. Google quotas apply. If email fails after the row is written, a retry can create a duplicate row.
+
 The project includes reproducible, privacy-preserving EDA on the public 2022 Resume Dataset. Read the [full EDA report](reports/2022-resume-dataset-report.md) for real charts, findings, data limitations, and the system architecture.
 
-A refreshable Power BI Desktop report, its aggregate source data, and refresh instructions are in the [dashboard](dashboard/README.md) folder. You can also [view or download the `.pbix` report](https://github.com/cosmosandyou/resume-screening-zapier-automation/blob/main/dashboard/Resume_Screening_Analytics.pbix?raw=1) directly from GitHub.
+A refreshable Power BI Desktop report, its aggregate source data, and refresh instructions are in the [dashboard](dashboard/README.md) folder. You can also [view or download the `.pbix` report](https://github.com/cosmosandyou/resume-screening-automation/blob/main/dashboard/Resume_Screening_Analytics.pbix?raw=1) directly from GitHub.
 
 ## Live project site
 
-The portfolio site is deployed from this repository with GitHub Pages: <https://cosmosandyou.github.io/resume-screening-zapier-automation/>. It presents the workflow, held-out evaluation metrics, and real EDA figures without exposing raw resumes.
+The portfolio site is deployed from this repository with GitHub Pages: <https://cosmosandyou.github.io/resume-screening-automation/>. It presents the workflow, held-out evaluation metrics, and real EDA figures without exposing raw resumes.
 
 ## Hosting the API on Vercel
 
-The API is deployed on Vercel at [resume-screening-zapier-automation.vercel.app](https://resume-screening-zapier-automation.vercel.app). The service exposes `/health` and `/screen`. The endpoint is a prototype and should be protected before processing real resumes.
+The API is deployed on Vercel at [resume-screening-automation.vercel.app](https://resume-screening-automation.vercel.app). The service exposes `/health` and `/screen`. The endpoint is a prototype and should be protected before processing real resumes.
 
 
 ## Architecture

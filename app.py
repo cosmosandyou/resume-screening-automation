@@ -6,6 +6,7 @@ import json
 import os
 from datetime import UTC, datetime
 from typing import Any
+from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
@@ -51,7 +52,20 @@ def screen() -> tuple[Any, int]:
     except ScreeningError as exc:
         return jsonify(error=exc.code, message=str(exc)), 422
     payload = {"event": "resume.screened", "occurred_at": datetime.now(UTC).isoformat(), "candidate_name": candidate_name, "source_filename": resume.filename, **result}
-    return jsonify(screening=payload), 200
+    workflow_url = os.getenv("WORKFLOW_URL")
+    workflow_secret = os.getenv("WORKFLOW_SECRET")
+    if workflow_url and workflow_secret:
+        body = json.dumps({"secret": workflow_secret, "screening": payload}).encode()
+        try:
+            req = Request(workflow_url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+            with urlopen(req, timeout=20) as response:
+                result = json.load(response)
+            if not result.get("ok"):
+                raise ValueError("Workflow did not confirm delivery")
+        except Exception:
+            return jsonify(error="workflow_delivery_failed", message="Screening succeeded, but spreadsheet or notification delivery failed.", screening=payload), 502
+        return jsonify(screening=payload, workflow=result), 200
+    return jsonify(screening=payload, workflow={"status": "not_configured"}), 200
 
 
 @app.get("/health")
