@@ -84,6 +84,9 @@ flowchart LR
     F --> G[Structured result: score, matched skills, flags]
     G --> H[JSON response to caller]
     H --> I[Human review]
+    G --> L[Google Apps Script when configured]
+    L --> M[Google Sheet]
+    L --> N[Email notification]
     J[2022 public dataset] -. local aggregate EDA only .-> K[EDA report and charts]
     K -. informs .-> F
 ```

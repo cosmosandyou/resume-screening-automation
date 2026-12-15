@@ -47,9 +47,13 @@ def screen() -> tuple[Any, int]:
         requirements = json.loads(requirements_raw)
         if not isinstance(requirements, dict):
             raise ValueError("must be an object")
+        for field in ("required_skills", "preferred_skills"):
+            value = requirements.get(field, [])
+            if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                raise ValueError("skills must be lists of strings")
         result = screen_resume(extract_pdf_text(resume.read()), requirements)
-    except json.JSONDecodeError:
-        return jsonify(error="invalid_requirements", message="requirements must be a JSON object."), 400
+    except (json.JSONDecodeError, ValueError):
+        return jsonify(error="invalid_requirements", message="requirements must be a JSON object with skill lists containing strings."), 400
     except ScreeningError as exc:
         return jsonify(error=exc.code, message=str(exc)), 422
     event_id = request.headers.get("Idempotency-Key", "").strip() or str(uuid.uuid4())

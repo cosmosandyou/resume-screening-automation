@@ -26,3 +26,15 @@ def test_screen_returns_result_without_webhook(monkeypatch):
     assert response.status_code == 200
     assert response.json["screening"]["event"] == "resume.screened"
     assert "zapier" not in response.json
+
+
+def test_rejects_non_object_requirements():
+    response = app.test_client().post("/screen", data={"requirements": "[]", "resume": (io.BytesIO(b"test"), "resume.pdf")})
+    assert response.status_code == 400
+    assert response.json["error"] == "invalid_requirements"
+
+
+def test_rejects_non_list_skills():
+    response = app.test_client().post("/screen", data={"requirements": '{"required_skills": "Python"}', "resume": (io.BytesIO(b"test"), "resume.pdf")})
+    assert response.status_code == 400
+    assert response.json["error"] == "invalid_requirements"

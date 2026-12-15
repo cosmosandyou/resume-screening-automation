@@ -20,8 +20,17 @@ The API is deployed on Vercel at [resume-screening-automation-cosmosandyous-proj
 ## Architecture
 
 ```
-Recruiter uploads PDF -> Flask /screen -> PDF text extraction -> screening layer -> JSON response -> human review
-                                          -> malformed / image-only / missing email are explicit outcomes
+Recruiter uploads PDF -> Flask /screen -> PDF validation and text extraction -> screening layer
+                                                                                 |
+                                  +----------------------------------------------+
+                                  |                                              |
+                                  v                                              v
+                         JSON response to caller                   Google Apps Script (if configured)
+                                  |                                     |                  |
+                                  v                                     v                  v
+                             Human review                          Google Sheet     Email notification
+
+Malformed / image-only PDFs and missing email are explicit outcomes.
 ```
 
 ## What the “AI” does
@@ -50,6 +59,8 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 | No email in resume | Returns `email: null` and `flags: ["missing_email"]`; it does not silently invent contact data. |
 | Image-only or empty PDF | Returns HTTP 422 with `image_only_or_empty_pdf`, asking for OCR or a text PDF. |
 | Broken/non-PDF upload | Returns a clear 400/422 error. |
+| Malformed requirements | Returns HTTP 400 with `invalid_requirements`. |
+| Google workflow fails | Returns HTTP 502 and includes the screening result for recovery. |
 
 ## Testing and evaluation
 
