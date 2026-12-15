@@ -1,4 +1,10 @@
-from screening import screen_resume
+import json
+from types import SimpleNamespace
+
+import pytest
+import openai
+
+from screening import ScreeningError, screen_resume
 
 
 def test_scores_and_flags_missing_email(monkeypatch):
@@ -15,3 +21,40 @@ def test_missing_required_skill_reduces_score(monkeypatch):
     result = screen_resume("Recruiter email: alex@example.com", {"required_skills": ["Python", "Flask"]})
     assert result["score"] == 20
     assert result["missing_required_skills"] == ["Python", "Flask"]
+
+
+def test_openai_response_is_validated_and_normalized(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    result = {"score": 80, "matched_required_skills": ["Python"], "missing_required_skills": [], "matched_preferred_skills": [], "rationale": "Python appears in the resume.", "email": "invented@example.com"}
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(result)))]))))
+    monkeypatch.setattr(openai, "OpenAI", lambda: fake)
+    output = screen_resume("Python developer without contact details", {"required_skills": ["Python"]})
+    assert output["provider"] == "openai"
+    assert output["recommendation"] == "interview"
+    assert output["email"] is None
+    assert output["flags"] == ["missing_email"]
+
+
+def test_openai_rejects_malformed_response(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content='{"score": 999}'))]))))
+    monkeypatch.setattr(openai, "OpenAI", lambda: fake)
+    with pytest.raises(ScreeningError, match="AI screening service failed"):
+        screen_resume("Python developer", {"required_skills": ["Python"]})
+
+
+def test_openai_requires_key(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ScreeningError) as error:
+        screen_resume("Python developer", {})
+    assert error.value.code == "ai_not_configured"
+
+
+def test_unknown_provider_is_rejected(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "typo")
+    with pytest.raises(ScreeningError) as error:
+        screen_resume("Python developer", {})
+    assert error.value.code == "invalid_provider"

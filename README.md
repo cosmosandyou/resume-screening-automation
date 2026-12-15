@@ -1,6 +1,6 @@
 # AI Resume Screening Automation
 
-A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result directly to the caller. The rules-based workflow runs without Zapier or a paid automation service.
+A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result. It offers a rules-based scorer and an optional OpenAI LLM scorer; Google Sheets and email automate result delivery without Zapier.
 
 The deployed Google Apps Script integration in `integrations/google-apps-script.js` appends results to a private Google Sheet and sends an email notification. It uses script properties for the sheet, recipient and shared secret, and Vercel environment variables for the endpoint and matching secret. Google quotas apply. Callers can supply an `Idempotency-Key` header and reuse it on retry; the script tracks each row and whether its email was sent. If the script stops after sending an email but before recording that status, a retry can still send a duplicate. The script and API return a delivery error if either operation fails.
 
@@ -24,8 +24,12 @@ flowchart LR
     A[PDF resume and job criteria] --> B[Flask API]
     B --> C{Readable PDF?}
     C -- No --> D[Clear error response]
-    C -- Yes --> E[Extract text and screen]
-    E --> F[Structured result]
+    C -- Yes --> E[Extract text]
+    E --> P{Configured provider}
+    P -- rules --> R[Deterministic skill matching]
+    P -- openai --> L[LLM screening and output validation]
+    R --> F[Structured result]
+    L --> F
     F --> G[JSON response to caller]
     F --> H[Google Apps Script]
     H --> I[Google Sheet]
@@ -37,15 +41,19 @@ Google delivery is optional and requires configuration. Missing email is flagged
 
 ## What the “AI” does
 
-The default `rules` provider is a transparent baseline: it matches stated required/preferred skills, checks for an experience signal, assigns a deterministic 0–100 score, and never makes a hiring decision.
+The default `rules` provider is a transparent baseline: it matches stated required/preferred skills, checks for an experience signal, and assigns a deterministic 0–100 score.
 
-Set `AI_PROVIDER=openai` to use an LLM with a constrained JSON-only prompt. The prompt limits the model to job-relevant evidence, forbids protected-trait inference, and returns matched/missing skills plus a short rationale. Recruiters retain final decision authority.
+Set `AI_PROVIDER=openai` and `OPENAI_API_KEY` to use the optional LLM provider. It sends the job criteria and up to 18,000 characters of extracted resume text to OpenAI, requests JSON-only scoring and skill matches, and validates the score and skill lists before returning them. Email extraction and the recommendation threshold are applied locally. Invalid model output or an unavailable provider produces an error rather than a fabricated result. Prompt instructions and validation do not guarantee accuracy, privacy, fairness, or resistance to malicious resume text; a human must review the output. The API key and processing may incur charges.
+
+**Deployment status:** the current Vercel deployment uses the default rules provider. The LLM path is implemented and covered by mocked tests but has not been tested against a live OpenAI API or evaluated on a labelled hiring dataset. The 2022 and 2026 benchmark metrics below do not measure LLM performance.
 
 ## Setup
 
 1. `Copy-Item .env.example .env` (add `OPENAI_API_KEY` only for the optional LLM provider).
 2. `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt`
 3. `flask --app app run --debug`
+
+For LLM mode, set `AI_PROVIDER=openai` and `OPENAI_API_KEY` in `.env`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. On Vercel, add those values as encrypted environment variables and redeploy. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
 
 Try it in PowerShell:
 
@@ -63,10 +71,11 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 | Broken/non-PDF upload | Returns a clear 400/422 error. |
 | Malformed requirements | Returns HTTP 400 with `invalid_requirements`. |
 | Google workflow fails | Returns HTTP 502 and includes the screening result for recovery. |
+| LLM key missing or model output invalid | Returns a clear screening error; the system does not silently fall back to rules. |
 
 ## Testing and evaluation
 
-Run `python -m pytest -q`. The test suite verifies the deterministic scoring baseline and missing-email path.
+Run `python -m pytest -q`. Tests cover the rules baseline, request validation, and mocked LLM response validation. Mocked tests do not establish live model reliability or screening accuracy.
 
 The repository also includes a reproducible held-out role-category benchmark using 2,483 non-empty resumes and 24 public category labels. A TF-IDF plus LinearSVC baseline, evaluated with an 80/20 stratified split (`random_seed=42`), achieved:
 
