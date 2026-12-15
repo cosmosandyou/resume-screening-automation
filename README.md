@@ -14,7 +14,7 @@ The portfolio site is deployed from this repository with GitHub Pages: <https://
 
 ## Hosting the API on Vercel
 
-The API is deployed on Vercel at [resume-screening-automation.vercel.app](https://resume-screening-automation.vercel.app). The service exposes `/health` and `/screen`. The endpoint is a prototype and should be protected before processing real resumes.
+The API is deployed on Vercel at [resume-screening-automation-cosmosandyous-projects.vercel.app](https://resume-screening-automation-cosmosandyous-projects.vercel.app). The service exposes `/health` and `/screen`. Vercel authentication is enabled; the endpoint is a prototype and should be protected before processing real resumes.
 
 
 ## Architecture
