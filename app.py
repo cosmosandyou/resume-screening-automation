@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 from urllib.request import Request, urlopen
@@ -51,7 +52,10 @@ def screen() -> tuple[Any, int]:
         return jsonify(error="invalid_requirements", message="requirements must be a JSON object."), 400
     except ScreeningError as exc:
         return jsonify(error=exc.code, message=str(exc)), 422
-    payload = {"event": "resume.screened", "occurred_at": datetime.now(UTC).isoformat(), "candidate_name": candidate_name, "source_filename": resume.filename, **result}
+    event_id = request.headers.get("Idempotency-Key", "").strip() or str(uuid.uuid4())
+    if len(event_id) > 128:
+        return jsonify(error="invalid_idempotency_key", message="Idempotency-Key must be at most 128 characters."), 400
+    payload = {"event": "resume.screened", "event_id": event_id, "occurred_at": datetime.now(UTC).isoformat(), "candidate_name": candidate_name, "source_filename": resume.filename, **result}
     workflow_url = os.getenv("WORKFLOW_URL")
     workflow_secret = os.getenv("WORKFLOW_SECRET")
     if workflow_url and workflow_secret:
