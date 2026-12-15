@@ -1,0 +1,74 @@
+{
+  "dataset": "12 manually specified synthetic skill-evidence cases",
+  "scope": "skill mention/evidence detection, not job suitability",
+  "tp": 6,
+  "fp": 4,
+  "tn": 2,
+  "fn": 0,
+  "accuracy": 0.6666666666666666,
+  "precision": 0.6,
+  "recall": 1.0,
+  "f1": 0.7499999999999999,
+  "cases": [
+    {
+      "id": "01",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "02",
+      "expected": false,
+      "predicted": false
+    },
+    {
+      "id": "03",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "04",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "05",
+      "expected": false,
+      "predicted": true
+    },
+    {
+      "id": "06",
+      "expected": false,
+      "predicted": true
+    },
+    {
+      "id": "07",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "08",
+      "expected": false,
+      "predicted": true
+    },
+    {
+      "id": "09",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "10",
+      "expected": false,
+      "predicted": true
+    },
+    {
+      "id": "11",
+      "expected": true,
+      "predicted": true
+    },
+    {
+      "id": "12",
+      "expected": false,
+      "predicted": false
+    }
+  ]
+}

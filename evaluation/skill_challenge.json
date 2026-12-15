@@ -1,0 +1,14 @@
+[
+  {"id":"01", "resume":"Built production services using Python and Flask.", "skill":"Python", "expected":true},
+  {"id":"02", "resume":"Built Java services and maintained production systems.", "skill":"Python", "expected":false},
+  {"id":"03", "resume":"PYTHON programming in a data engineering role.", "skill":"Python", "expected":true},
+  {"id":"04", "resume":"Built SQL queries and maintained data pipelines.", "skill":"SQL", "expected":true},
+  {"id":"05", "resume":"Worked with PostgreSQL databases and data pipelines.", "skill":"SQL", "expected":false},
+  {"id":"06", "resume":"No experience with Python; prior work was in Java.", "skill":"Python", "expected":false},
+  {"id":"07", "resume":"Currently learning Python; no professional experience yet.", "skill":"Python", "expected":true},
+  {"id":"08", "resume":"Experience with JavaScript and web application development.", "skill":"Java", "expected":false},
+  {"id":"09", "resume":"Created dashboards using Microsoft Excel and Power BI.", "skill":"Excel", "expected":true},
+  {"id":"10", "resume":"Excellent written communication and documentation skills.", "skill":"Excel", "expected":false},
+  {"id":"11", "resume":"Developed cloud applications with AWS services.", "skill":"AWS", "expected":true},
+  {"id":"12", "resume":"Built cloud applications in Azure and Google Cloud.", "skill":"AWS", "expected":false}
+]

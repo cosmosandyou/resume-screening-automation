@@ -78,7 +78,7 @@ The repository also includes a reproducible held-out role-category benchmark usi
 
 The complete methodology, confusion matrix, and per-category F1 scores are in the [2022 Dataset EDA Report](reports/2022-resume-dataset-report.md). These metrics measure **job-category classification**, not employment outcomes or job-fit recommendations.
 
-To evaluate job-fit recommendations, collect consented, role-specific resume-job pairs with independent human suitability labels. Then measure precision, recall, F1, calibration, false-positive/negative rates, and disparate impact on a held-out set.
+The actual rules scorer was also checked on a deliberately small, hand-written synthetic skill-evidence challenge: **8/12 accuracy, 60% precision, 100% recall, and 75% F1**. It produced four false positives, including substring and negation errors. This diagnostic is not a real-world performance estimate or job-fit accuracy. See the [screening validation report](reports/screening-validation.md) for all limitations, reproducibility steps, and a protocol for independent human-labelled evaluation. No real job-fit benchmark has been run.
 
 ## Example screening result
 
