@@ -1,6 +1,6 @@
 # AI Resume Screening Automation
 
-A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and sends the structured result to a **Zapier Catch Hook**. Zapier can then add a row in Airtable or Sheets, alert a reviewer in Slack, or create an ATS task.
+A Flask service that accepts a PDF resume, evaluates it against explicit job criteria, and returns a structured JSON result directly to the caller. The rules-based workflow runs without Zapier or a paid automation service.
 
 The project includes reproducible, privacy-preserving EDA on the public 2022 Resume Dataset. Read the [full EDA report](reports/2022-resume-dataset-report.md) for real charts, findings, data limitations, and the system architecture.
 
@@ -12,13 +12,13 @@ The portfolio site is deployed from this repository with GitHub Pages: <https://
 
 ## Hosting the API on Vercel
 
-The API is deployed on Vercel at [resume-screening-zapier-automation.vercel.app](https://resume-screening-zapier-automation.vercel.app). The service exposes `/health` and `/screen`. Set `ZAPIER_WEBHOOK_URL` as an encrypted Vercel environment variable and redeploy to enable webhook delivery. The endpoint is a prototype and should be protected before processing real resumes.
+The API is deployed on Vercel at [resume-screening-zapier-automation.vercel.app](https://resume-screening-zapier-automation.vercel.app). The service exposes `/health` and `/screen`. The endpoint is a prototype and should be protected before processing real resumes.
 
 
 ## Architecture
 
 ```
-Recruiter uploads PDF -> Flask /screen -> PDF text extraction -> screening layer -> Zapier webhook -> downstream Zap actions
+Recruiter uploads PDF -> Flask /screen -> PDF text extraction -> screening layer -> JSON response -> human review
                                           -> malformed / image-only / missing email are explicit outcomes
 ```
 
@@ -30,10 +30,9 @@ Set `AI_PROVIDER=openai` to use an LLM with a constrained JSON-only prompt. The 
 
 ## Setup
 
-1. Create a Zap with **Webhooks by Zapier → Catch Hook**, copy the hook URL, and use it as `ZAPIER_WEBHOOK_URL`.
-2. `Copy-Item .env.example .env`, then add your hook URL (and `OPENAI_API_KEY` only for the LLM option).
-3. `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt`
-4. `flask --app app run --debug`
+1. `Copy-Item .env.example .env` (add `OPENAI_API_KEY` only for the optional LLM provider).
+2. `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt`
+3. `flask --app app run --debug`
 
 Try it in PowerShell:
 
@@ -49,7 +48,6 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 | No email in resume | Returns `email: null` and `flags: ["missing_email"]`; it does not silently invent contact data. |
 | Image-only or empty PDF | Returns HTTP 422 with `image_only_or_empty_pdf`, asking for OCR or a text PDF. |
 | Broken/non-PDF upload | Returns a clear 400/422 error. |
-| Zapier unavailable | Returns HTTP 502 with the screening payload so the caller can retry without losing it. |
 
 ## Testing and evaluation
 
@@ -69,7 +67,7 @@ The complete methodology, confusion matrix, and per-category F1 scores are in th
 
 To evaluate job-fit recommendations, collect consented, role-specific resume-job pairs with independent human suitability labels. Then measure precision, recall, F1, calibration, false-positive/negative rates, and disparate impact on a held-out set.
 
-## Example webhook payload
+## Example screening result
 
 ```json
 {
@@ -85,8 +83,8 @@ To evaluate job-fit recommendations, collect consented, role-specific resume-job
 
 ## Design principles
 
-- **Clear integration boundary:** the Flask API owns validation, extraction, and scoring; Zapier owns downstream workflow orchestration.
+- **Clear integration boundary:** the Flask API owns validation, extraction, and scoring and returns the result to the caller.
 - **Auditable output:** the default rules provider returns matched and missing skills, a deterministic score, and explicit flags.
-- **Resilient input handling:** the service returns typed errors for missing files, unsupported formats, unreadable PDFs, image-only PDFs, and webhook delivery failures.
+- **Resilient input handling:** the service returns typed errors for missing files, unsupported formats, unreadable PDFs, and image-only PDFs.
 - **Responsible evaluation:** the public 2022 dataset supports reproducible exploratory analysis, but not claims of employment-outcome accuracy.
 - **Human review:** the recommendation is decision-support output; final workflow disposition remains with an authorized reviewer.

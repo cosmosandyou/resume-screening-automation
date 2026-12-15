@@ -69,7 +69,7 @@ The full machine-readable [evaluation output](category-classification-metrics.js
 1. The data is suitable for text-extraction checks, category exploration, and testing that the pipeline handles varied resume formats.
 2. The `Category` field is a job-domain label—not an employment outcome or ground-truth job-fit score. This dataset cannot justify claims about screening precision, recall, fairness, or employment-outcome accuracy.
 3. Before deploying a recommendation threshold, obtain consented, role-specific resume–job pairs with independent human suitability labels. Evaluate precision, recall, false-positive/negative rates, calibration, and disparate impact on a held-out set.
-4. The source contains potentially personal resume content. Preserve data minimization: analyze locally, retain only aggregate outputs, and never send resumes to Zapier or an LLM without a lawful basis and explicit policy.
+4. The source contains potentially personal resume content. Preserve data minimization: analyze locally, retain only aggregate outputs, and never send resumes to an LLM without a lawful basis and explicit policy.
 5. The supervised metrics above evaluate category labels only. They must not be presented as hiring accuracy, candidate quality, or job-fit accuracy.
 
 ## System architecture
@@ -82,8 +82,8 @@ flowchart LR
     C -- Yes --> E[Extract text]
     E --> F[Rules scorer or structured LLM]
     F --> G[Structured result: score, matched skills, flags]
-    G --> H[Zapier Catch Hook]
-    H --> I[Recruiter workflow: Sheets, ATS, Slack]
+    G --> H[JSON response to caller]
+    H --> I[Human review]
     J[2022 public dataset] -. local aggregate EDA only .-> K[EDA report and charts]
     K -. informs .-> F
 ```

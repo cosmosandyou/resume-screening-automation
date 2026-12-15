@@ -74,7 +74,7 @@ class ArchitectureDiagram(Flowable):
         box_w, box_h = 2.95 * cm, 1.15 * cm
         y = h - 2.3 * cm
         positions = [0, 3.35 * cm, 6.7 * cm, 10.05 * cm, 13.4 * cm]
-        labels = ["Recruiter\nuploads PDF", "Flask\n/screen", "Text extraction\nand validation", "Rules scorer or\nstructured LLM", "Zapier Catch\nHook"]
+        labels = ["Recruiter\nuploads PDF", "Flask\n/screen", "Text extraction\nand validation", "Rules scorer or\nstructured LLM", "JSON result\nfor review"]
         fills = [blue, blue, gold, teal, teal]
         for x, label, fill in zip(positions, labels, fills):
             self.draw_box(c, x, y, box_w, box_h, label, fill)
@@ -84,7 +84,7 @@ class ArchitectureDiagram(Flowable):
         self.arrow(c, 14.88 * cm, y, 14.88 * cm, y - 1.05 * cm)
         self.draw_box(c, 3.35 * cm, y - 2.2 * cm, box_w, box_h, "422: OCR or\ntext PDF needed", red)
         self.arrow(c, 4.83 * cm, y, 4.83 * cm, y - 1.05 * cm, "no text")
-        self.draw_box(c, 7.15 * cm, 0.25 * cm, 3.8 * cm, 1.15 * cm, "2022 public dataset -> local aggregate EDA\n(informs criteria; not sent to Zapier)", gold)
+        self.draw_box(c, 7.15 * cm, 0.25 * cm, 3.8 * cm, 1.15 * cm, "2022 public dataset -> local aggregate EDA\n(informs analysis)", gold)
         self.arrow(c, 9.05 * cm, 1.4 * cm, 9.05 * cm, y - 1.05 * cm, "EDA")
 
 
@@ -135,7 +135,7 @@ def build() -> None:
         Paragraph("Only 0.04% of records have missing resume text and no category labels are missing. An email pattern is extractable from 0.76% of records and an explicit experience pattern from 37.72%, so the API treats email as an optional flag and never invents experience when it is not disclosed.", body),
         Paragraph("System architecture", styles["Section"]),
         ArchitectureDiagram(),
-        Paragraph("The dataset is used only for local aggregate EDA. Candidate PDFs submitted to the API are validated, screened against explicit criteria, and then sent as structured event data to a Zapier Catch Hook. A human reviewer retains the final decision.", body),
+        Paragraph("The dataset is used only for local aggregate EDA. Candidate PDFs submitted to the API are validated and screened against explicit criteria. The structured result is returned to the caller for human review.", body),
         PageBreak(),
         Paragraph("Held-out role-category classification baseline", styles["Section"]),
         Paragraph("A concrete supervised benchmark was added using the dataset's 24 job-category labels. This is a role-category classification task, not a prediction of employment outcomes or candidate suitability. After removing one blank-text record, 2,483 resumes were split into 1,986 training and 497 held-out test records using an 80/20 stratified split with random seed 42.", body),
@@ -153,7 +153,7 @@ def build() -> None:
         Paragraph("Reproducibility", styles["Section"]),
         Paragraph("Download the CSV locally, install the EDA dependencies, then run <font name=\"Courier\">python scripts/run_eda.py</font>. The script regenerates all figures from source data and writes only local aggregate metrics. See the repository README for the full commands.", body),
         Paragraph("Conclusion", styles["Section"]),
-        Paragraph("This project demonstrates an auditable resume-screening workflow with a custom Flask API, explicit PDF validation, transparent rule-based scoring, an optional constrained LLM mode, Zapier delivery, automated tests, and real-dataset EDA. It is configured as decision support, not as an automated employment-decision system.", body),
+        Paragraph("This project demonstrates an auditable resume-screening workflow with a custom Flask API, explicit PDF validation, transparent rule-based scoring, an optional constrained LLM mode, structured JSON output, automated tests, and real-dataset EDA. It is configured as decision support, not as an automated employment-decision system.", body),
     ]
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     print(OUTPUT)

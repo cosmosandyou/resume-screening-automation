@@ -1,4 +1,4 @@
-"""Resume screening API that delivers structured recommendations to Zapier."""
+"""Resume screening API returning structured results directly."""
 from __future__ import annotations
 
 import io
@@ -12,7 +12,6 @@ from flask import Flask, jsonify, request
 from pypdf import PdfReader
 
 from screening import ScreeningError, screen_resume
-from zapier import ZapierDeliveryError, send_to_zapier
 
 load_dotenv()
 app = Flask(__name__)
@@ -52,11 +51,7 @@ def screen() -> tuple[Any, int]:
     except ScreeningError as exc:
         return jsonify(error=exc.code, message=str(exc)), 422
     payload = {"event": "resume.screened", "occurred_at": datetime.now(UTC).isoformat(), "candidate_name": candidate_name, "source_filename": resume.filename, **result}
-    try:
-        delivery = send_to_zapier(payload)
-    except ZapierDeliveryError as exc:
-        return jsonify(error="zapier_delivery_failed", message=str(exc), screening=payload), 502
-    return jsonify(screening=payload, zapier=delivery), 200
+    return jsonify(screening=payload), 200
 
 
 @app.get("/health")
