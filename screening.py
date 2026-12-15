@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from typing import Any
@@ -72,6 +73,7 @@ def _openai_screen(resume_text: str, requirements: dict[str, Any]) -> dict[str, 
         email = EMAIL.search(resume_text)
         return {"provider": "openai", "score": result["score"], "recommendation": "interview" if result["score"] >= int(os.getenv("INTERVIEW_THRESHOLD", "70")) else "review", "matched_required_skills": result["matched_required_skills"], "missing_required_skills": result["missing_required_skills"], "matched_preferred_skills": result["matched_preferred_skills"], "email": email.group(0) if email else None, "flags": [] if email else ["missing_email"], "rationale": result["rationale"].strip()}
     except Exception as exc:
+        logging.getLogger(__name__).warning("LLM screening failed: type=%s status=%s", type(exc).__name__, getattr(exc, "status_code", None))
         raise ScreeningError("ai_screening_failed", "The AI screening service failed; retry or switch AI_PROVIDER=rules.") from exc
 
 
