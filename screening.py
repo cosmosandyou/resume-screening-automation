@@ -42,6 +42,24 @@ def _rules_screen(resume_text: str, requirements: dict[str, Any]) -> dict[str, A
     }
 
 
+def _validate_llm_result(result: Any, requirements: dict[str, Any], resume_text: str) -> None:
+    if not isinstance(result, dict) or type(result.get("score")) is not int or not 0 <= result["score"] <= 100:
+        raise ValueError("invalid_score")
+    required = requirements.get("required_skills", [])
+    preferred = requirements.get("preferred_skills", [])
+    for field, allowed in (("matched_required_skills", required), ("missing_required_skills", required), ("matched_preferred_skills", preferred)):
+        values = result.get(field)
+        if not isinstance(values, list) or not all(isinstance(value, str) and value in allowed for value in values) or len(values) != len(set(values)):
+            raise ValueError("invalid_skill_list")
+    if set(result["matched_required_skills"]) & set(result["missing_required_skills"]) or set(result["matched_required_skills"]) | set(result["missing_required_skills"]) != set(required):
+        raise ValueError("inconsistent_required_skills")
+    if not isinstance(result.get("rationale"), str) or not result["rationale"].strip() or len(result["rationale"]) > 1000:
+        raise ValueError("invalid_rationale")
+    # This guard does not recognize negation, context, or synonyms.
+    if any(value.lower() not in resume_text.lower() for field in ("matched_required_skills", "matched_preferred_skills") for value in result[field]):
+        raise ValueError("unsupported_skill")
+
+
 def _llm_screen(resume_text: str, requirements: dict[str, Any], provider: str) -> dict[str, Any]:
     if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
         raise ScreeningError("ai_not_configured", "Set OPENAI_API_KEY to use the OpenAI provider.")
@@ -54,37 +72,40 @@ def _llm_screen(resume_text: str, requirements: dict[str, Any], provider: str) -
                        "rationale (a short evidence-based sentence). Do not invent evidence.")
         messages = [{"role": "system", "content": instruction}, {"role": "user", "content": json.dumps({"requirements": requirements, "resume_text": resume_text[:18000]})}]
         if provider == "ollama":
-            schema = {"type": "object", "properties": {"score": {"type": "integer", "minimum": 0, "maximum": 100}, "matched_required_skills": {"type": "array", "items": {"type": "string"}}, "missing_required_skills": {"type": "array", "items": {"type": "string"}}, "matched_preferred_skills": {"type": "array", "items": {"type": "string"}}, "rationale": {"type": "string"}}, "required": ["score", "matched_required_skills", "missing_required_skills", "matched_preferred_skills", "rationale"]}
+            def skill_array(values: list[str]) -> dict[str, Any]:
+                # Empty enums are unsupported by some constrained decoders.
+                return {"type": "array", "items": {"type": "string", "enum": values}, "uniqueItems": True} if values else {"type": "array", "maxItems": 0}
+
+            required = requirements.get("required_skills", [])
+            preferred = requirements.get("preferred_skills", [])
+            present = lambda values: [value for value in values if value.lower() in resume_text.lower()]
+            schema = {"type": "object", "properties": {"score": {"type": "integer", "minimum": 0, "maximum": 100}, "matched_required_skills": skill_array(present(required)), "missing_required_skills": skill_array(required), "matched_preferred_skills": skill_array(present(preferred)), "rationale": {"type": "string"}}, "required": ["score", "matched_required_skills", "missing_required_skills", "matched_preferred_skills", "rationale"]}
             request_body = {"model": os.getenv("OLLAMA_MODEL", "qwen3:1.7b"), "messages": messages, "stream": False, "think": False, "format": schema, "options": {"temperature": 0}}
-            request = Request("http://127.0.0.1:11434/api/chat", data=json.dumps(request_body).encode(), headers={"Content-Type": "application/json"}, method="POST")
-            with urlopen(request, timeout=180) as response:
-                result = json.loads(json.load(response)["message"]["content"])
+            for attempt in range(2):
+                request = Request("http://127.0.0.1:11434/api/chat", data=json.dumps(request_body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+                try:
+                    with urlopen(request, timeout=180) as response:
+                        envelope = json.load(response)
+                    result = json.loads(envelope["message"]["content"])
+                    _validate_llm_result(result, requirements, resume_text)
+                    break
+                except (ValueError, KeyError, TypeError) as exc:
+                    # Do not log model output, candidate details, or raw exception messages.
+                    reason = str(exc) if type(exc) is ValueError and str(exc) in {"invalid_score", "invalid_skill_list", "inconsistent_required_skills", "invalid_rationale", "unsupported_skill"} else "invalid_response"
+                    logging.getLogger(__name__).warning("Ollama response rejected: reason=%s attempt=%s", reason, attempt + 1)
+                    if attempt:
+                        raise ValueError("invalid_response") from exc
+                    request_body["messages"] = messages + [{"role": "user", "content": "The previous response was invalid. Return valid JSON with only exact requested skill strings, and only match skills literally present in the resume. Include each required skill exactly once in either matched or missing."}]
         else:
             from openai import OpenAI
             response = OpenAI().chat.completions.create(model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"), messages=messages, response_format={"type": "json_object"}, temperature=0)
             result = json.loads(response.choices[0].message.content or "{}")
-        if not isinstance(result, dict) or type(result.get("score")) is not int or not 0 <= result["score"] <= 100:
-            raise ValueError("Invalid score")
-        required = requirements.get("required_skills", [])
-        preferred = requirements.get("preferred_skills", [])
-        for field, allowed in (("matched_required_skills", required), ("missing_required_skills", required), ("matched_preferred_skills", preferred)):
-            values = result.get(field)
-            if not isinstance(values, list) or not all(isinstance(value, str) and value in allowed for value in values) or len(values) != len(set(values)):
-                raise ValueError("Invalid skill list")
-        if set(result["matched_required_skills"]) & set(result["missing_required_skills"]) or set(result["matched_required_skills"]) | set(result["missing_required_skills"]) != set(required):
-            raise ValueError("Required skill lists are inconsistent")
-        if not isinstance(result.get("rationale"), str) or not result["rationale"].strip() or len(result["rationale"]) > 1000:
-            raise ValueError("Invalid rationale")
-        # A local substring check is only a conservative guard against absent text;
-        # it cannot recognize negation, context, synonyms, or prove qualification.
-        unsupported = [value for field in ("matched_required_skills", "matched_preferred_skills") for value in result[field] if value.lower() not in resume_text.lower()]
-        if unsupported:
-            raise ValueError("Model claimed skills absent from resume text")
+            _validate_llm_result(result, requirements, resume_text)
         email = EMAIL.search(resume_text)
         return {"provider": provider, "score": result["score"], "recommendation": "interview" if result["score"] >= int(os.getenv("INTERVIEW_THRESHOLD", "70")) else "review", "matched_required_skills": result["matched_required_skills"], "missing_required_skills": result["missing_required_skills"], "matched_preferred_skills": result["matched_preferred_skills"], "email": email.group(0) if email else None, "flags": [] if email else ["missing_email"], "rationale": result["rationale"].strip()}
     except Exception as exc:
         logging.getLogger(__name__).warning("LLM screening failed: type=%s status=%s", type(exc).__name__, getattr(exc, "status_code", None))
-        raise ScreeningError("ai_screening_failed", f"The {provider} screening service failed or returned invalid output; check the model service and retry, or use AI_PROVIDER=rules.") from exc
+        raise ScreeningError("ai_screening_failed", f"The {provider} screening service failed or returned invalid output. Try again; if the issue persists, check the model service or select the rules provider in the local configuration.") from exc
 
 
 def screen_resume(resume_text: str, requirements: dict[str, Any]) -> dict[str, Any]:

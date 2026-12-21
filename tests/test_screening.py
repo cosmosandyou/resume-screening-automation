@@ -79,3 +79,35 @@ def test_ollama_response_path(monkeypatch):
     result = screen_resume("Python developer", {"required_skills": ["Python"]})
     assert result["provider"] == "ollama"
     assert result["matched_required_skills"] == ["Python"]
+
+
+def test_ollama_retries_invalid_output_without_accepting_unsupported_skills(monkeypatch):
+    import io
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    bad = {"score": 80, "matched_required_skills": ["Python"], "missing_required_skills": [], "matched_preferred_skills": ["SQL"], "rationale": "Both skills are present."}
+    good = {**bad, "matched_preferred_skills": [], "rationale": "Python is present."}
+    replies = iter([bad, good])
+    calls = []
+    def fake_urlopen(request, **kwargs):
+        calls.append(json.loads(request.data))
+        return io.BytesIO(json.dumps({"message": {"content": json.dumps(next(replies))}}).encode())
+    monkeypatch.setattr("screening.urlopen", fake_urlopen)
+    result = screen_resume("Python developer", {"required_skills": ["Python"], "preferred_skills": ["SQL"]})
+    assert result["matched_preferred_skills"] == []
+    assert len(calls) == 2
+    assert len(calls[1]["messages"]) == 3
+    assert calls[0]["format"]["properties"]["matched_required_skills"]["items"]["enum"] == ["Python"]
+    assert calls[0]["format"]["properties"]["matched_preferred_skills"]["maxItems"] == 0
+
+
+def test_ollama_stops_after_two_invalid_responses(monkeypatch):
+    import io
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    calls = []
+    def fake_urlopen(*args, **kwargs):
+        calls.append(1)
+        return io.BytesIO(b'{"message":{"content":"not json"}}')
+    monkeypatch.setattr("screening.urlopen", fake_urlopen)
+    with pytest.raises(ScreeningError):
+        screen_resume("Python developer", {"required_skills": ["Python"]})
+    assert len(calls) == 2
