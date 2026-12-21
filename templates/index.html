@@ -74,7 +74,8 @@
       result.replaceChildren();
       const list = values => Array.isArray(values) && values.length ? values.join(', ') : 'None';
       const delivery = failed ? 'Delivery failed. The screening result is shown; check the Google workflow.' : workflow?.ok ? 'Saved to Google Sheets and email sent.' : 'Google delivery is not configured.';
-      const fields = [['Candidate', data.candidate_name], ['Provider', data.provider], ['Score', `${data.score} / 100`], ['Recommendation', data.recommendation], ['Matched required skills', list(data.matched_required_skills)], ['Missing required skills', list(data.missing_required_skills)], ['Matched preferred skills', list(data.matched_preferred_skills)], ['Flags', list(data.flags)], ['Rationale', data.rationale], ['Delivery', delivery]];
+      const matchLabel = data.provider === 'ollama' ? ' (literal text)' : '';
+      const fields = [['Candidate', data.candidate_name], ['Provider', data.provider], ['Score', `${data.score} / 100`], ['Recommendation', data.recommendation], ['Matched required skills' + matchLabel, list(data.matched_required_skills)], ['Missing required skills' + matchLabel, list(data.missing_required_skills)], ['Matched preferred skills' + matchLabel, list(data.matched_preferred_skills)], ['Flags', list(data.flags)], ['Rationale', data.rationale], ['Delivery', delivery]];
       for (const [label, value] of fields) {
         const dt = document.createElement('dt'); dt.textContent = label;
         const dd = document.createElement('dd'); dd.textContent = value ?? 'Not available';
