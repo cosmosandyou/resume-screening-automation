@@ -10,7 +10,7 @@ from typing import Any
 from urllib.request import Request, urlopen
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 from pypdf import PdfReader
 
 from screening import ScreeningError, screen_resume
@@ -18,6 +18,11 @@ from screening import ScreeningError, screen_resume
 load_dotenv()
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+
+@app.get("/")
+def index() -> str:
+    return render_template("index.html")
 
 
 def extract_pdf_text(file_bytes: bytes) -> str:

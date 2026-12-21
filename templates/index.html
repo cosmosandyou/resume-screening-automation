@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Resume screening</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172635; background: #f3f6f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #143b3c; color: white; padding: 1.2rem max(1.25rem, calc((100% - 1040px)/2)); font-weight: 700; }
+    main { max-width: 1040px; margin: auto; padding: 2.5rem 1.25rem 4rem; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); margin: .25rem 0 .5rem; letter-spacing: -.04em; }
+    .eyebrow { color: #24655b; font-size: .75rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .intro, .help { color: #53656e; line-height: 1.55; }
+    .layout { display: grid; grid-template-columns: 1.1fr .9fr; gap: 1.25rem; margin-top: 2rem; align-items: start; }
+    .card { background: white; border: 1px solid #dce5e5; border-radius: 14px; padding: 1.6rem; box-shadow: 0 8px 24px #123b3b0a; }
+    h2 { margin: 0 0 .4rem; font-size: 1.2rem; }
+    label { display: block; font-size: .9rem; font-weight: 700; margin: 1.25rem 0 .4rem; }
+    input { width: 100%; padding: .8rem; border: 1px solid #bccdcb; border-radius: 7px; color: #172635; background: white; font: inherit; }
+    input[type=file] { padding: .65rem; }
+    input:focus-visible, button:focus-visible { outline: 3px solid #85c7b5; outline-offset: 2px; }
+    .help { margin: .4rem 0 0; font-size: .83rem; }
+    button { margin-top: 1.5rem; border: 0; border-radius: 7px; background: #176557; color: white; padding: .85rem 1.2rem; font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: #104c42; } button:disabled { opacity: .6; cursor: wait; }
+    #status { min-height: 1.5rem; margin: 1rem 0 0; line-height: 1.45; }
+    .error { color: #a22d2d; } .success { color: #176557; }
+    dl { margin: 1rem 0 0; } dt { font-weight: 700; margin-top: 1rem; font-size: .85rem; } dd { margin: .3rem 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+    .empty { color: #677a80; line-height: 1.55; } .notice { margin-top: 1.5rem; color: #53656e; font-size: .85rem; line-height: 1.5; }
+    @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>Resume screening <span aria-hidden="true"> / </span> Local workspace</header>
+  <main>
+    <div class="eyebrow">Screening workspace</div>
+    <h1>Screen a resume</h1>
+    <p class="intro">Upload a text-based PDF and compare it with the skills you specify.</p>
+    <div class="layout">
+      <section class="card" aria-labelledby="form-title">
+        <h2 id="form-title">Screening details</h2>
+        <p class="help">Use a synthetic resume when testing.</p>
+        <form id="screen-form">
+          <label for="candidate">Candidate name</label>
+          <input id="candidate" name="candidate_name" type="text" placeholder="e.g. Sample Candidate" required>
+          <label for="resume">Resume PDF</label>
+          <input id="resume" name="resume" type="file" accept=".pdf,application/pdf" required>
+          <p class="help">Text-based PDFs only, up to 8 MB. Scanned images require OCR first.</p>
+          <label for="required-skills">Required skills</label>
+          <input id="required-skills" type="text" placeholder="e.g. Python, Flask" required>
+          <p class="help">Separate skills with commas.</p>
+          <label for="preferred-skills">Preferred skills <span class="help">(optional)</span></label>
+          <input id="preferred-skills" type="text" placeholder="e.g. SQL, Docker">
+          <button type="submit" id="submit">Screen resume</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="card" aria-labelledby="result-title">
+        <h2 id="result-title">Screening result</h2>
+        <p id="empty" class="empty">Your result and delivery status will appear here after screening.</p>
+        <dl id="result" hidden></dl>
+      </section>
+    </div>
+    <p class="notice">If Google delivery is configured, submitting sends the screening result to Google Sheets and an email notification. Review results yourself; this prototype has not been validated for hiring decisions.</p>
+  </main>
+  <script>
+    const form = document.getElementById('screen-form');
+    const status = document.getElementById('status');
+    const button = document.getElementById('submit');
+    const result = document.getElementById('result');
+    const empty = document.getElementById('empty');
+    const skills = id => [...new Set(document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean))];
+    function showResult(data, workflow, failed) {
+      result.replaceChildren();
+      const list = values => Array.isArray(values) && values.length ? values.join(', ') : 'None';
+      const delivery = failed ? 'Delivery failed. The screening result is shown; check the Google workflow.' : workflow?.ok ? 'Saved to Google Sheets and email sent.' : 'Google delivery is not configured.';
+      const fields = [['Candidate', data.candidate_name], ['Provider', data.provider], ['Score', `${data.score} / 100`], ['Recommendation', data.recommendation], ['Matched required skills', list(data.matched_required_skills)], ['Missing required skills', list(data.missing_required_skills)], ['Matched preferred skills', list(data.matched_preferred_skills)], ['Flags', list(data.flags)], ['Rationale', data.rationale], ['Delivery', delivery]];
+      for (const [label, value] of fields) {
+        const dt = document.createElement('dt'); dt.textContent = label;
+        const dd = document.createElement('dd'); dd.textContent = value ?? 'Not available';
+        result.append(dt, dd);
+      }
+      empty.hidden = true; result.hidden = false;
+    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const required = skills('required-skills');
+      if (!required.length) { status.className = 'error'; status.textContent = 'Enter at least one required skill.'; return; }
+      const body = new FormData(form);
+      body.set('requirements', JSON.stringify({required_skills: required, preferred_skills: skills('preferred-skills')}));
+      button.disabled = true; status.className = ''; status.textContent = 'Screening the resume. This can take a minute while the local model loads…';
+      result.hidden = true; empty.hidden = false;
+      try {
+        const response = await fetch('/screen', {method: 'POST', body});
+        const data = await response.json();
+        if (data.screening) showResult(data.screening, data.workflow, !response.ok);
+        if (!response.ok) { status.className = 'error'; status.textContent = data.message || 'Screening failed. Please try again.'; }
+        else { status.className = 'success'; status.textContent = 'Screening complete.'; }
+      } catch (_) { status.className = 'error'; status.textContent = 'Could not reach the local app. Check that it is running and try again.'; }
+      finally { button.disabled = false; }
+    });
+  </script>
+</body>
+</html>

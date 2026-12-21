@@ -12,6 +12,13 @@ def isolate_workflow_credentials(monkeypatch):
     monkeypatch.delenv("WORKFLOW_SECRET", raising=False)
 
 
+def test_upload_page_is_available():
+    response = app.test_client().get("/")
+    assert response.status_code == 200
+    assert b'Screen a resume' in response.data
+    assert b'name="resume"' in response.data
+
+
 def test_rejects_missing_resume():
     response = app.test_client().post("/screen", data={"requirements": "{}"})
     assert response.status_code == 400

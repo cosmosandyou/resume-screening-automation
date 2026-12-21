@@ -55,6 +55,8 @@ Set `AI_PROVIDER=ollama` to use the free local model (default `qwen3:1.7b`) thro
 2. `python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt`
 3. `flask --app app run --debug`
 
+Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/) to upload a PDF and enter required and preferred skills. The page displays the screening result and delivery status. When Google delivery is configured, a successful submission saves a result to the sheet and sends a notification. Use a synthetic, text-based PDF for testing.
+
 For free local LLM mode, install and start [Ollama](https://ollama.com/download), run `ollama pull qwen3:1.7b`, and set `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:1.7b` in `.env`. Keep Ollama running while Flask runs. The first request may take longer while the model loads. To use the optional paid OpenAI provider instead, set `AI_PROVIDER=openai` and `OPENAI_API_KEY`; `OPENAI_MODEL` defaults to `gpt-4.1-mini`. Do not commit credentials. Only send resumes to an external provider where the relevant people have appropriate notice and authorization.
 
 Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` in the environment where Flask runs. Set both in the ignored local `.env` to connect local screening to your Google Apps Script workflow. The hosted deployment has separate settings; a fresh local `.env` does not automatically inherit them. If either value is absent, the response reports `workflow.status=not_configured`. Configured delivery sends screening results to the external Google workflow even when the LLM runs locally; keep the secret private and never commit `.env`.
@@ -69,11 +71,11 @@ Google Sheets/email delivery also requires `WORKFLOW_URL` and `WORKFLOW_SECRET` 
 
 The email only says that a screening result is available in the spreadsheet; it does not include the resume or score. The sheet stores the fields listed above, rather than the full resume.
 
-Try it in PowerShell:
+Alternatively, call the API in PowerShell:
 
 ```powershell
-$requirements = '{"required_skills":["Python","Flask"],"preferred_skills":["SQL","AWS"]}'
-curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F "candidate_name=Alex Morgan" -F "requirements=$requirements"
+'{"required_skills":["Python","Flask"],"preferred_skills":["SQL","AWS"]}' | Set-Content -Encoding ascii "$env:TEMP\resume-requirements.json"
+curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F "candidate_name=Alex Morgan" -F "requirements=<$env:TEMP\resume-requirements.json"
 ```
 
 ## Failure handling
