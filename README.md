@@ -27,7 +27,8 @@ flowchart LR
     C -- Yes --> E[Extract text]
     E --> P{Configured provider}
     P -- rules --> R[Deterministic skill matching]
-    P -- ollama, local only --> O[Local LLM and output validation]
+    P -- ollama, local only --> S[Literal skill matching]
+    S --> O[Local LLM score and rationale; validate output]
     P -- openai --> L[LLM screening and output validation]
     R --> F[Structured result]
     O --> F
@@ -46,6 +47,8 @@ Google delivery is optional and requires configuration. Missing email is flagged
 The default `rules` provider is a transparent baseline: it matches stated required/preferred skills, checks for an experience signal, and assigns a deterministic 0–100 score.
 
 Set `AI_PROVIDER=ollama` to use the free local model (default `qwen3:1.7b`) through Ollama on `127.0.0.1:11434`. The app calculates skill lists using case-insensitive literal text matching, then Ollama produces the score and rationale using the resume, criteria and those lists. Literal matches are not proof of proficiency and can miss synonyms or misunderstand negation. Alternatively, `AI_PROVIDER=openai` and `OPENAI_API_KEY` enable the paid OpenAI provider; that option sends the criteria and up to 18,000 characters of extracted resume text to OpenAI and validates the model's skill lists against the criteria and resume. Both modes validate scores and rationales. Ollama retries once when its output fails validation; it returns an error if both attempts fail. Email extraction and the recommendation threshold are applied locally. Neither path verifies the accuracy of the score or rationale; models can hallucinate, and human review is essential.
+
+In brief, the local page sends a PDF and job criteria to Flask; `pypdf` extracts text, Python identifies literal skill mentions, and Ollama returns a score and explanation. The app validates the output, applies the configured threshold (`70` by default), displays the result and, when configured, sends it to Google Apps Script for the sheet and email notification. This uses a prompt with an existing model: it does not fine-tune the LLM or use retrieval-augmented generation (RAG). The 2022 category classifier is a separate experiment and is not used by `/screen`.
 
 **Deployment status:** the hosted Vercel deployment uses the rules provider. A local Ollama service on your computer cannot be reached by Vercel; to use the local LLM, run Flask on the same computer as Ollama. The local model has been exercised with a synthetic PDF, but has not been evaluated on a labelled hiring dataset. The OpenAI path has mocked tests; a live test returned a quota error. The 2022 and 2026 benchmark metrics below do not measure LLM performance.
 
@@ -88,6 +91,18 @@ curl.exe -X POST http://127.0.0.1:5000/screen -F "resume=@C:\path\resume.pdf" -F
 | Malformed requirements | Returns HTTP 400 with `invalid_requirements`. |
 | Google workflow fails | Returns HTTP 502 and includes the screening result for recovery. |
 | LLM key missing, local model unavailable, or model output invalid | Returns a screening error; the system does not silently fall back to rules. |
+
+## Challenges and future improvements
+
+| Challenge encountered | Current response | Future improvement |
+| --- | --- | --- |
+| The local model sometimes returned malformed or unsupported skill lists. | Python now builds literal skill lists; Ollama returns a score and rationale, which are validated and retried once if invalid. | Evaluate model outputs against independently reviewed examples and improve evidence attribution and error handling. |
+| Literal matching produced false positives for negation and substrings in the synthetic challenge. | Matches are labelled as literal text, and limitations are documented. | Evaluate context-aware matching, negation handling and synonyms against a labelled test set. |
+| Image-only PDFs have no selectable resume text. | The API returns an actionable error. | Add an optional OCR step and evaluate extraction quality across layouts. |
+| Local tests could use configured workflow credentials and send a notification. | API tests clear the workflow settings so routine test runs do not deliver live results. | Expand isolated integration tests for retries, partial failures and delivery status. |
+| Local Ollama is unavailable to the hosted Vercel deployment. | Local and hosted providers are configured separately; the hosted API uses rules. | Explore a suitable hosted model only if its cost, privacy and operational requirements are acceptable. |
+
+Before use in real hiring, evaluate against consented, independently reviewed resume–job pairs; assess accuracy, subgroup outcomes where lawful, privacy, access and retention; and keep a human reviewer responsible for decisions. See the [validation protocol](reports/screening-validation.md#validating-job-fit-decisions).
 
 ## Testing and evaluation
 
